@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Summary — Neuromorphic Olfactory Circuit (Imam & Cleland)</title>
+<style>
+  :root{
+    --bg:#0f1115; --card:#181b22; --card2:#1f2330; --ink:#e9edf4; --muted:#a3acbd;
+    --accent:#6ea8fe; --accent2:#7ee0c0; --warn:#ffcf6e; --line:#2a2f3a;
+    --pill:#242a38;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.65;font-size:17px}
+  .wrap{max-width:860px;margin:0 auto;padding:48px 22px 80px}
+  header.h{border-bottom:1px solid var(--line);padding-bottom:26px;margin-bottom:8px}
+  .tag{display:inline-block;font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;
+    color:var(--accent);background:var(--pill);padding:4px 10px;border-radius:999px;margin-bottom:14px}
+  h1{font-size:30px;line-height:1.25;margin:0 0 12px}
+  .meta{color:var(--muted);font-size:15px;margin:0}
+  .tldr{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);
+    border-left:4px solid var(--accent2);border-radius:12px;padding:18px 20px;margin:26px 0 10px}
+  .tldr b{color:var(--accent2)}
+  h2{font-size:21px;margin:42px 0 6px;padding-top:10px}
+  h2 .num{color:var(--accent);font-variant-numeric:tabular-nums;margin-right:10px}
+  h3{font-size:17px;margin:22px 0 4px;color:var(--accent2)}
+  p{margin:10px 0}
+  .lead{color:var(--muted)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:16px 0}
+  .analogy{border-left:4px solid var(--warn)}
+  .analogy b{color:var(--warn)}
+  ul{margin:10px 0;padding-left:20px}
+  li{margin:6px 0}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin:18px 0}
+  .stat{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+  .stat .big{font-size:27px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
+  .stat .lbl{color:var(--muted);font-size:14px;margin-top:4px}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:15.5px}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--accent);font-weight:600}
+  .term{color:var(--accent2);font-weight:600}
+  .why{background:linear-gradient(180deg,#17251f,#15201c);border:1px solid #244;border-left:4px solid var(--accent2);border-radius:12px;padding:18px 20px}
+  .why h2{margin-top:6px}
+  .pill{display:inline-block;background:var(--pill);border:1px solid var(--line);border-radius:999px;
+    padding:2px 10px;font-size:13px;color:var(--muted);margin:2px 4px 2px 0}
+  footer{margin-top:48px;border-top:1px solid var(--line);padding-top:18px;color:var(--muted);font-size:14px}
+  @media(max-width:620px){.grid{grid-template-columns:1fr}h1{font-size:25px}body{font-size:16px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="h">
+  <span class="tag">Paper summary · Plain-language</span>
+  <h1>Rapid online learning and robust recall in a neuromorphic olfactory circuit</h1>
+  <p class="meta">Nabil Imam (Intel Neuromorphic Computing Lab) &amp; Thomas A. Cleland (Cornell) · <em>Nature Machine Intelligence</em> · Implemented on the Intel <strong>Loihi</strong> neuromorphic chip</p>
+</header>
+
+<div class="tldr">
+  <b>In one sentence:</b> The authors copied how the <b>mammalian nose-brain</b> (the olfactory bulb) learns smells and rebuilt it as a <b>spiking</b> algorithm on a brain-like chip — so it can learn a new odor from a <b>single sniff</b>, keep learning new odors forever without forgetting old ones, and still recognise a smell even when most of the sensor signal is buried in noise.
+</div>
+
+<p class="lead">This document summarises the paper section by section in everyday language, defines the jargon, lists the headline results, and notes why it is directly relevant to the MUI Robotics E-Nose / adaptive-learning work.</p>
+
+<!-- 1 -->
+<h2><span class="num">1</span>The problem: why machine smell is hard</h2>
+<p>An "electronic nose" reads the world through an array of gas sensors. In the real world this is brutally hard because:</p>
+<ul>
+  <li>A real smell is a <em>mixture</em> of many molecules, not one clean chemical.</li>
+  <li>Different smells from different sources <em>blend in the air</em> and compete for the same sensors — so a background odor can scramble (<span class="term">occlude</span>) the signal of the odor you actually care about.</li>
+  <li>This interference is <em>unpredictable</em> — you can't know in advance which sensors will get corrupted.</li>
+</ul>
+<p>So the core challenge is <b>signal restoration</b>: recognising a learned smell when a big, random chunk of the sensor reading has been corrupted. Mammals do this effortlessly; machines mostly don't.</p>
+
+<!-- 2 -->
+<h2><span class="num">2</span>The idea: copy the biology</h2>
+<div class="card analogy">
+  <p><b>Analogy.</b> Think of the olfactory bulb as a room of people. A few <b>"announcers"</b> (mitral cells) call out what the sensors detect. A large crowd of <b>"editors"</b> (granule cells) listen, learn which announcer-combinations mean "coffee," and then politely <em>delay</em> the wrong announcers so the true pattern stands out. Each new smell you learn recruits a fresh batch of editors — so learning "tea" never erases "coffee."</p>
+</div>
+<p>The model is built from the <span class="term">external plexiform layer (EPL)</span> of the <span class="term">main olfactory bulb (MOB)</span> — the brain's smell-processing circuit. Two cell types matter:</p>
+<ul>
+  <li><span class="term">Mitral cells (MCs)</span> — the principal/output neurons. One per "column." They fire in response to the sensors and broadcast the result.</li>
+  <li><span class="term">Granule cells (GCs)</span> — inhibitory interneurons (up to 50 per column). They <em>learn</em>, and they <em>quiet down</em> the wrong mitral cells.</li>
+</ul>
+
+<!-- 3 -->
+<h2><span class="num">3</span>How it actually works</h2>
+
+<h3>Timing is the code (gamma packets)</h3>
+<p>The network has a built-in rhythm — a <span class="term">gamma oscillation</span> (30–80 Hz) — that chops neural activity into short repeating <b>packets</b>. Within each packet, <em>which neuron fires first</em> carries the information: stronger sensor input → earlier spike. So a smell becomes a <b>pattern of who-fires-when</b> (a "precedence code"), not just who fires. This timing trick lets the network store far more odor memories than a simple on/off pattern could.</p>
+
+<h3>Learning (spike-timing plasticity, STDP)</h3>
+<p>Learning uses <span class="term">STDP</span> — synapses strengthen when an input spike <em>immediately precedes</em> the cell firing, and weaken otherwise. Through this, each granule cell becomes a specialist that fires only for a specific <em>combination</em> of mitral-cell activity — i.e. a higher-order feature of the smell. Crucially this happens in <b>one shot</b>: a single exposure is enough.</p>
+
+<h3>Denoising (attractor dynamics)</h3>
+<p>After learning, the granule cells push a noisy, corrupted input <em>back toward</em> the clean stored pattern over five successive gamma cycles — the way a marble rolls into the bottom of a bowl. Mathematically this is an <span class="term">attractor network</span> (a spike-timing cousin of a <em>Hopfield network</em>). This is what lets it identify a smell even when 60% of the sensor signal is random garbage.</p>
+
+<!-- 4 -->
+<h2><span class="num">4</span>Learning forever without forgetting (neurogenesis)</h2>
+<p>Each learned odor permanently "uses up" a handful of granule cells. To keep learning, the model does what the real brain does — <span class="term">adult neurogenesis</span>: it adds a fresh set of blank granule cells after every new odor. Result: training on odor #10 does <b>not</b> damage the memory of odor #1. This is <b>online / continual learning</b>, and it's the property most deep networks famously lack (they suffer <span class="term">catastrophic forgetting</span>).</p>
+
+<!-- 5 -->
+<h2><span class="num">5</span>Pushing through extreme noise (neuromodulation &amp; priming)</h2>
+<ul>
+  <li><span class="term">Neuromodulation</span>: over five sniffs the network gradually lowers the granule-cell firing threshold, sweeping through several "brain states." Different states win for different odors, so taking a <em>trajectory</em> across states beats any single fixed state — roughly <b>doubling</b> accuracy at very high noise.</li>
+  <li><span class="term">Contextual priming</span>: if you tell the network which odor to <em>expect</em>, it can still recover it even at 90% corruption — like recognising a friend's voice in a loud room because you knew they'd be there.</li>
+</ul>
+
+<!-- 6 -->
+<h2><span class="num">6</span>The hardware: why "neuromorphic"</h2>
+<p>It runs on Intel's <span class="term">Loihi</span> chip, which is <b>neuromorphic</b> — built to imitate the brain. Instead of crunching numbers in lockstep like a normal CPU/GPU, it uses many small units that communicate only via <b>spikes</b>, only when something happens (<em>event-driven</em>). That makes it massively parallel and extremely <b>energy-efficient</b> — ideal for a small, battery-powered sensor deployed in the field.</p>
+
+<!-- experiment -->
+<h2><span class="num">7</span>The experiment &amp; the headline results</h2>
+<p>They used the <b>Vergara gas-sensor dataset</b>: 72 metal-oxide gas sensors spread across a 1.2-metre wind tunnel, sampling 10 different odorants. Each "sniff" is one snapshot of all 72 sensors. To simulate interference they used <span class="term">impulse noise</span> — replacing a fraction <em>P</em> of sensor readings with random values (P = 0.6 means 60% of the signal is destroyed).</p>
+
+<div class="grid">
+  <div class="stat"><div class="big">1 sniff</div><div class="lbl">One-shot learning — a single exposure to learn a new odor</div></div>
+  <div class="stat"><div class="big">P = 0.6</div><div class="lbl">Still identifies odors with 60% of sensor inputs randomised</div></div>
+  <div class="stat"><div class="big">~2×</div><div class="lbl">Accuracy boost from neuromodulation at very high noise (P = 0.8)</div></div>
+  <div class="stat"><div class="big">3000 ×</div><div class="lbl">Samples/odor a deep autoencoder needed to match what this model did with 1</div></div>
+</div>
+
+<h3>Versus conventional methods</h3>
+<table>
+  <tr><th>Compared against</th><th>Outcome</th></tr>
+  <tr><td>Median filter, total-variation filter, PCA</td><td>EPL model <b>substantially outperformed</b> all three at denoising.</td></tr>
+  <tr><td>7-layer deep autoencoder (DAE) — one sample/odor</td><td>EPL <b>far better</b>; the DAE had no way to learn the noise distribution from one example.</td></tr>
+  <tr><td>Deep autoencoder — heavily trained</td><td>DAE needed <b>~3000 samples/odor</b> to match EPL's 1-sample result. With even more data it eventually <em>exceeds</em> EPL — so deep nets win on raw accuracy when data is abundant.</td></tr>
+  <tr><td>Online (sequential) learning test</td><td>After learning a 2nd odor, the DAE <b>forgot</b> the first (catastrophic forgetting). The EPL kept <b>both</b>.</td></tr>
+</table>
+
+<!-- glossary -->
+<h2><span class="num">8</span>Quick glossary</h2>
+<table>
+  <tr><th>Term</th><th>Plain meaning</th></tr>
+  <tr><td class="term">Neuromorphic</td><td>Hardware/algorithms that imitate the brain's spiking, event-driven style; very energy-efficient.</td></tr>
+  <tr><td class="term">Spiking neural network</td><td>Neurons that communicate with discrete pulses ("spikes") in time, not continuous numbers.</td></tr>
+  <tr><td class="term">Olfactory bulb / EPL</td><td>The brain region that processes smell; EPL is the specific layer they modelled.</td></tr>
+  <tr><td class="term">Mitral cell (MC)</td><td>Output neuron — reports sensor activity. One per column.</td></tr>
+  <tr><td class="term">Granule cell (GC)</td><td>Inhibitory learner — becomes selective for odor features and quiets the wrong MCs.</td></tr>
+  <tr><td class="term">Gamma oscillation</td><td>A 30–80 Hz rhythm that slices activity into timed "packets" for a who-fires-first code.</td></tr>
+  <tr><td class="term">STDP</td><td>Spike-timing-dependent plasticity — the learning rule: "fire together in the right order, wire together."</td></tr>
+  <tr><td class="term">Attractor network</td><td>A memory that pulls noisy inputs back to the nearest stored pattern (Hopfield-style).</td></tr>
+  <tr><td class="term">Adult neurogenesis</td><td>Growing fresh neurons so the system can keep learning new odors indefinitely.</td></tr>
+  <tr><td class="term">Catastrophic forgetting</td><td>The failure mode where learning something new erases what was learned before.</td></tr>
+  <tr><td class="term">Impulse noise (P)</td><td>Test corruption: replace a fraction P of sensor inputs with random values.</td></tr>
+  <tr><td class="term">One-shot learning</td><td>Learning from a single example.</td></tr>
+</table>
+
+<!-- why it matters -->
+<div class="why">
+  <h2 style="border:0;padding:0"><span class="num">9</span>Why this matters for your project</h2>
+  <p>This paper is essentially a blueprint for the <b>"adaptive learning"</b> piece of your Phase 3 roadmap, and it works on exactly your modality — <b>gas-sensor arrays (E-Nose)</b>, not molecules:</p>
+  <ul>
+    <li><b>It's an E-Nose model, not a structure→smell model.</b> Input is a live sensor array (72 gas sensors), the same kind of signal MUI Robotics' E-Nose produces — complementary to your Leffingwell/GoodScents molecule model, not a replacement.</li>
+    <li><b>Continual / online learning done right.</b> The neurogenesis trick (add fresh capacity per new class, never overwrite) is a concrete answer to the catastrophic-forgetting problem your roadmap flags for deployment — an alternative to replay buffers and EWC.</li>
+    <li><b>One-shot learning under tiny data.</b> Your whole project is fighting data scarcity; this shows a path to learning new odors from a single exposure — very different from the data-hungry deep nets.</li>
+    <li><b>Honest trade-off to remember.</b> When data is <em>plentiful</em>, deep networks still win on raw accuracy. The neuromorphic approach wins on data-efficiency, energy, and not-forgetting — i.e. it shines in <em>deployment</em>, not benchmark-chasing.</li>
+  </ul>
+  <p style="margin-top:12px">
+    <span class="pill">E-Nose</span><span class="pill">adaptive / continual learning</span>
+    <span class="pill">one-shot</span><span class="pill">energy-efficient edge AI</span>
+    <span class="pill">noise-robust sensing</span>
+  </p>
+</div>
+
+<footer>
+  Source: Imam &amp; Cleland, "Rapid online learning and robust recall in a neuromorphic olfactory circuit," <em>Nature Machine Intelligence</em>. Summary generated for internal study; figures referenced in the original (Figures 1–6) are not reproduced here. For exact numbers and methods, see the original PDF.
+</footer>
+
+</div>
+</body>
+</html>
